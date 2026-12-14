@@ -1,0 +1,45 @@
+# Builds and signs the APKs. Started by hand (workflow_dispatch) and gated by the `release` environment, which
+# holds the signing secrets. Nothing here runs on push.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      nightly:
+        description: "Build the Nightly package (app.yorin.cloudstream.nightly)"
+        type: boolean
+        default: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Test
+        run: ./gradlew testDebugUnitTest
+      - name: Write the keystore
+        run: |
+          echo "$YORIN_SIGNING_STORE_BASE64" | base64 -d > "$RUNNER_TEMP/yorin.keystore"
+          echo "YORIN_SIGNING_STORE_FILE=$RUNNER_TEMP/yorin.keystore" >> "$GITHUB_ENV"
+        env:
+          YORIN_SIGNING_STORE_BASE64: ${{ secrets.YORIN_SIGNING_STORE_BASE64 }}
+      - name: Build
+        run: ./gradlew :app:assembleRelease -Pyorin.nightly=${{ inputs.nightly }}
+        env:
+          YORIN_SIGNING_STORE_PASSWORD: ${{ secrets.YORIN_SIGNING_STORE_PASSWORD }}
+          YORIN_SIGNING_KEY_ALIAS: ${{ secrets.YORIN_SIGNING_KEY_ALIAS }}
+          YORIN_SIGNING_KEY_PASSWORD: ${{ secrets.YORIN_SIGNING_KEY_PASSWORD }}
+      - name: Name the asset
+        run: |
+          suffix=""; if [ "${{ inputs.nightly }}" = "true" ]; then suffix="-Nightly"; fi
+          cp app/build/outputs/apk/release/app-release.apk "YorinCloudStream${suffix}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: YorinCloudStream*.apk

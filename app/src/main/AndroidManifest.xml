@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Bridge interface v1: declared by both Yorin and this app so the install order doesn't matter. -->
+    <permission
+        android:name="app.yorin.cloudstream.permission.BRIDGE"
+        android:protectionLevel="signature" />
+
+    <!-- No launcher activity: the only screen is an extension's own settings, opened from Yorin. -->
+    <application
+        android:name="com.lagradost.cloudstream3.CloudStreamApp"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:usesCleartextTraffic="true"
+        tools:ignore="MissingApplicationIcon">
+
+        <provider
+            android:name=".bridge.BridgeProvider"
+            android:authorities="${applicationId}.bridge"
+            android:exported="true"
+            android:readPermission="app.yorin.cloudstream.permission.BRIDGE" />
+
+        <service
+            android:name=".bridge.BridgeService"
+            android:exported="true"
+            android:permission="app.yorin.cloudstream.permission.BRIDGE">
+            <intent-filter>
+                <action android:name="app.yorin.cloudstream.BRIDGE" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".bridge.SettingsActivity"
+            android:exported="true"
+            android:permission="app.yorin.cloudstream.permission.BRIDGE"
+            android:theme="@style/Theme.Settings">
+            <intent-filter>
+                <action android:name="app.yorin.cloudstream.SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

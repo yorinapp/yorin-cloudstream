@@ -1,0 +1,29 @@
+Yorin CloudStream add-on
+Copyright (C) 2026 the Yorin authors. Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Not affiliated with CloudStream.
+
+This program includes and links code from CloudStream (https://github.com/recloudstream/cloudstream),
+GPL-3.0, taken at commit 2c2029a1a7deb53c0a79b1032cb8cc56461e02c1 (2026-12-14):
+
+1. The `library` module, used unmodified as the JitPack artifact
+   com.github.recloudstream.cloudstream:library-android:2c2029a1a7 (built by JitPack from that commit).
+
+2. Files copied into compat/src/main/kotlin/com/lagradost/cloudstream3/ from app/src/main/java/com/lagradost/cloudstream3/.
+   Each file's first lines name its upstream path and what was changed. The upstream files carry no copyright
+   header of their own; their copyright is that of the CloudStream contributors.
+     network/CloudflareKiller.kt   unchanged
+     network/DdosGuardKiller.kt    unchanged
+     network/RequestsHelper.kt     trimmed (no DNS settings)
+     plugins/Plugin.kt             trimmed (no VideoClickAction)
+     AcraApplication.kt            unchanged
+     CloudStreamApp.kt             trimmed (Application with the key/value helpers; no crash handler or UI)
+     CommonActivity.kt             trimmed (activity reference and showToast only)
+     utils/DataStore.kt            trimmed (no player constants)
+
+3. The plugin loading procedure in app/src/main/kotlin/app/yorin/cloudstream/engine/DexPluginLoader.kt follows
+   plugins/PluginManager.kt (loadPlugin, unloadPlugin) and the repository file formats follow
+   plugins/RepositoryManager.kt (Repository, SitePlugin, the file hash format); the code is written anew.
+
+Other components and their licences: NanoHTTPD (BSD-3-Clause), NiceHttp, OkHttp, Jackson, jsoup, Conscrypt
+(Apache-2.0 / MIT as published), AndroidX and Material Components (Apache-2.0), Kotlin and kotlinx (Apache-2.0).
