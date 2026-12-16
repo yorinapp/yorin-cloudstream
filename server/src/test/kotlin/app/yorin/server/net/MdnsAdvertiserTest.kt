@@ -31,6 +31,8 @@ class MdnsAdvertiserTest {
      */
     @Test
     fun isFoundOnTheNetworkWithItsTxtRecord() {
+        // A live check on a real network: CI runners report multicast interfaces but drop the packets.
+        assumeTrue("live network check, skipped on CI", System.getenv("CI") == null)
         val lan = LanAddress.candidates().firstOrNull { it.multicast }?.address
         assumeTrue("no multicast LAN address", lan != null)
         val serverId = UUID.randomUUID().toString()
