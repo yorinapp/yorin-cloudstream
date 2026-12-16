@@ -56,7 +56,7 @@ engines=cloudstream,mihon
 extra=()
 if [ -n "${SUWAYOMI_JAR:-}" ]; then engines=$engines,suwayomi; extra=(--suwayomi-jar "$SUWAYOMI_JAR"); fi
 start=$(python3 -c 'import time; print(time.time())')
-"$app/bin/yorin-server" --port "$port" --host 127.0.0.1 --data "$work/data" --engines "$engines" --no-mdns "${extra[@]}" \
+"$app/bin/yorin-server" --port "$port" --host 127.0.0.1 --data "$work/data" --engines "$engines" --no-mdns ${extra[@]+"${extra[@]}"} \
     > "$work/server.log" 2>&1 & pids+=($!)
 base="http://127.0.0.1:$port"
 wait_http "$base/yorin.json" || fail "server did not answer"
