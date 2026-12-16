@@ -1,0 +1,123 @@
+package app.yorin.extensionhost
+
+import android.content.Context
+import androidx.preference.CheckBoxPreference
+import androidx.preference.DialogPreference
+import androidx.preference.EditTextPreference
+import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
+import androidx.preference.Preference
+import androidx.preference.PreferenceGroup
+import androidx.preference.PreferenceScreen
+import androidx.preference.TwoStatePreference
+import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
+import eu.kanade.tachiyomi.source.ConfigurableSource
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * A source's settings screen as JSON: the screen is built by the source (`setupPreferenceScreen`) each time, as Mihon
+ * does when it opens the screen, and values are set the way the screen would: the change listener first, then the
+ * value is kept only when it accepts.
+ *
+ * Each preference: `{type, key, title, summary, enabled, visible}` and by type `list` (`entries`, `entryValues`,
+ * `value`), `multiSelectList` (`entries`, `entryValues`, `values`), `switch` / `checkBox` (`value`), `editText`
+ * (`value`, `dialogTitle`, `dialogMessage`), `category` (`preferences`), or `preference` (only shown).
+ */
+object SourcePreferences {
+
+    fun screen(context: Context, source: ConfigurableSource): PreferenceScreen =
+        PreferenceScreen(context, source.getSourcePreferences()).also(source::setupPreferenceScreen)
+
+    /** An Aniyomi source's screen; the same JSON form. */
+    fun screen(context: Context, source: ConfigurableAnimeSource): PreferenceScreen =
+        PreferenceScreen(context, source.getSourcePreferences()).also(source::setupPreferenceScreen)
+
+    fun encode(group: PreferenceGroup): JsonArray = buildJsonArray {
+        for (i in 0 until group.preferenceCount) add(encode(group.getPreference(i)))
+    }
+
+    private fun encode(p: Preference): JsonObject = buildJsonObject {
+        put("type", typeOf(p))
+        put("key", p.key)
+        put("title", p.title?.toString())
+        put("summary", p.summary?.toString())
+        put("enabled", p.isEnabled)
+        put("visible", p.isVisible)
+        when (p) {
+            is ListPreference -> {
+                put("entries", strings(p.entries))
+                put("entryValues", strings(p.entryValues))
+                put("value", p.value)
+            }
+            is MultiSelectListPreference -> {
+                put("entries", strings(p.entries))
+                put("entryValues", strings(p.entryValues))
+                put("values", JsonArray(p.values.map(::JsonPrimitive)))
+            }
+            is TwoStatePreference -> put("value", p.isChecked)
+            is EditTextPreference -> put("value", p.text)
+            is PreferenceGroup -> put("preferences", encode(p))
+        }
+        if (p is DialogPreference) {
+            put("dialogTitle", p.dialogTitle?.toString())
+            put("dialogMessage", p.dialogMessage?.toString())
+        }
+    }
+
+    private fun typeOf(p: Preference) = when (p) {
+        is ListPreference -> "list"
+        is MultiSelectListPreference -> "multiSelectList"
+        is CheckBoxPreference -> "checkBox"
+        is TwoStatePreference -> "switch"
+        is EditTextPreference -> "editText"
+        is PreferenceGroup -> "category"
+        else -> "preference"
+    }
+
+    private fun strings(values: Array<CharSequence>?) = JsonArray(values.orEmpty().map { JsonPrimitive(it.toString()) })
+
+    /** Sets each `key: value` of [values] on [screen]; the keys that were refused (unknown, wrong type, or declined). */
+    fun set(screen: PreferenceScreen, values: JsonObject): List<String> = values.mapNotNull { (key, value) ->
+        val p: Preference = screen.findPreference(key) ?: return@mapNotNull key
+        if (set(p, value)) null else key
+    }
+
+    private fun set(p: Preference, value: JsonElement): Boolean {
+        val primitive = value as? JsonPrimitive
+        return when (p) {
+            is ListPreference -> {
+                val v = primitive?.takeIf { it.isString }?.content ?: return false
+                if (p.findIndexOfValue(v) < 0 || !p.callChangeListener(v)) return false
+                p.value = v
+                true
+            }
+            is MultiSelectListPreference -> {
+                val v = (value as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { e -> e.isString }?.content ?: return false }
+                    ?.toSet() ?: return false
+                if (v.any { p.findIndexOfValue(it) < 0 } || !p.callChangeListener(v)) return false
+                p.values = v
+                true
+            }
+            is TwoStatePreference -> {
+                val v = primitive?.takeIf { !it.isString }?.booleanOrNull ?: return false
+                if (!p.callChangeListener(v)) return false
+                p.isChecked = v
+                true
+            }
+            is EditTextPreference -> {
+                val v = primitive?.takeIf { it.isString }?.content ?: return false
+                if (!p.callChangeListener(v)) return false
+                p.text = v
+                true
+            }
+            else -> false
+        }
+    }
+}

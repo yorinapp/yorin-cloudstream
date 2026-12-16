@@ -1,17 +1,91 @@
-# Builds and signs the APKs. Started by hand (workflow_dispatch) and gated by the `release` environment, which
-# holds the signing secrets. Nothing here runs on push.
+# Builds Yorin Server's release archives on a version tag (v1.2.3): one per OS and architecture, each with its own
+# jlink'd Java runtime (jlink needs the target's JDK, so each target builds on its own runner), checks each one end to
+# end, then publishes them with SHA256SUMS and manifest.json (what the desktop app reads) as a GitHub release.
+# Publishing waits for the `release` environment's approval.
 name: release
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      nightly:
-        description: "Build the Nightly package (app.yorin.cloudstream.nightly)"
-        type: boolean
-        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  apk:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test (JVM modules; the Android add-on has its own workflow)
+        run: ./gradlew -Pyorin.android=false test
+
+  archive:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, runner: macos-15 }
+          - { target: macos-x64, runner: macos-15-intel }
+          - { target: windows-x64, runner: windows-latest }
+          - { target: linux-x64, runner: ubuntu-latest }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Version
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-${GITHUB_SHA::7}"; fi
+          echo "YORIN_VERSION=$v" >> "$GITHUB_ENV"
+      - name: Build
+        shell: bash
+        run: ./gradlew -Pyorin.android=false -Pyorin.version="$YORIN_VERSION" -Pyorin.dist.target=${{ matrix.target }} :server:dist :extension-host:demoSite
+      - name: End to end (example extensions, local sites)
+        if: ${{ !startsWith(matrix.target, 'windows') }}
+        shell: bash
+        run: scripts/e2e-dist.sh "server/build/distributions/yorin-server-$YORIN_VERSION-${{ matrix.target }}.tar.gz" "$RUNNER_TEMP/e2e"
+      - name: Start and answer /yorin.json (Windows)
+        if: ${{ startsWith(matrix.target, 'windows') }}
+        shell: pwsh
+        run: |
+          $zip = "server/build/distributions/yorin-server-$env:YORIN_VERSION-${{ matrix.target }}.zip"
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/e2e"
+          $root = Get-ChildItem "$env:RUNNER_TEMP/e2e" | Select-Object -First 1
+          $p = Start-Process -FilePath "$($root.FullName)\bin\yorin-server.bat" -ArgumentList "--port","46100","--data","$env:RUNNER_TEMP\data","--no-mdns" -PassThru -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 100 -and -not $ok; $i++) {
+            try { $r = Invoke-RestMethod http://127.0.0.1:46100/yorin.json; $ok = $r.apiVersion -eq 1 } catch { Start-Sleep -Milliseconds 300 }
+          }
+          $token = (Get-Content "$env:RUNNER_TEMP\data\server.json" | ConvertFrom-Json).token
+          $pair = Invoke-RestMethod "http://127.0.0.1:46100/$token/pair.json"
+          Stop-Process -Id $p.Id -Force
+          Get-Process java -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok -or -not $pair.payload.StartsWith("yorin://server?url=")) { throw "the server did not answer" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yorin-server-${{ matrix.target }}
+          path: |
+            server/build/distributions/yorin-server-*.tar.gz
+            server/build/distributions/yorin-server-*.zip
+          if-no-files-found: error
+
+  addon:
+    # The Android CloudStream add-on, signed with Yorin's release key (the app binds to it by signature), published
+    # in the same release so releases/latest/download/Yorin-CloudStream.apk always works.
+    needs: test
+    if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     environment: release
     steps:
@@ -21,25 +95,61 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
       - name: Test
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew -Pyorin.android=true :engine:test :android-addon:testDebugUnitTest :android-addon:example-extension:testDebugUnitTest
       - name: Write the keystore
         run: |
+          if [ -z "$YORIN_SIGNING_STORE_BASE64" ]; then echo "The release environment has no YORIN_SIGNING_STORE_BASE64" >&2; exit 1; fi
           echo "$YORIN_SIGNING_STORE_BASE64" | base64 -d > "$RUNNER_TEMP/yorin.keystore"
           echo "YORIN_SIGNING_STORE_FILE=$RUNNER_TEMP/yorin.keystore" >> "$GITHUB_ENV"
         env:
           YORIN_SIGNING_STORE_BASE64: ${{ secrets.YORIN_SIGNING_STORE_BASE64 }}
       - name: Build
-        run: ./gradlew :app:assembleRelease -Pyorin.nightly=${{ inputs.nightly }}
+        run: ./gradlew -Pyorin.android=true :android-addon:assembleRelease -Pyorin.nightly=false
         env:
           YORIN_SIGNING_STORE_PASSWORD: ${{ secrets.YORIN_SIGNING_STORE_PASSWORD }}
           YORIN_SIGNING_KEY_ALIAS: ${{ secrets.YORIN_SIGNING_KEY_ALIAS }}
           YORIN_SIGNING_KEY_PASSWORD: ${{ secrets.YORIN_SIGNING_KEY_PASSWORD }}
-      - name: Name the asset
+      - name: Check the signature
         run: |
-          suffix=""; if [ "${{ inputs.nightly }}" = "true" ]; then suffix="-Nightly"; fi
-          cp app/build/outputs/apk/release/app-release.apk "YorinCloudStream${suffix}.apk"
+          apk=android-addon/build/outputs/apk/release/android-addon-release.apk
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | head -3
+          cp "$apk" Yorin-CloudStream.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: YorinCloudStream*.apk
+          name: addon
+          path: Yorin-CloudStream.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [archive, addon]
+    if: ${{ github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yorin-server-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: addon
+          path: addon
+      - name: Checksums and manifest.json
+        run: ./gradlew -Pyorin.android=false :server:distManifest -Pyorin.dist.dir="$PWD/release"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "Yorin Server ${GITHUB_REF_NAME#v}" --notes "Yorin Server ${GITHUB_REF_NAME#v}. Check downloads against SHA256SUMS." \
+            release/yorin-server-* release/SHA256SUMS release/manifest.json addon/Yorin-CloudStream.apk

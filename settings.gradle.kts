@@ -1,7 +1,13 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android(\\..*)?")
+                includeGroupByRegex("com\\.google\\..*")
+                includeGroupByRegex("androidx\\..*")
+            }
+        }
         mavenCentral()
     }
 }
@@ -9,16 +15,32 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
-        mavenCentral()
-        // CloudStream's library and NiceHttp are published on JitPack only.
-        maven("https://jitpack.io") {
+        // AndroidX (androidx.annotation is a dependency of CloudStream's library), apksig, D8 (r8), the Android
+        // Gradle plugin's tools and Material are published on Google's repository only.
+        google {
             content {
-                includeGroupByRegex("com\\.github\\..*")
+                includeGroupByRegex("androidx\\..*")
+                includeGroupByRegex("com\\.android(\\..*)?")
+                includeGroupByRegex("com\\.google\\.android\\..*")
+                includeGroup("com.google.testing.platform")
             }
+        }
+        mavenCentral()
+        // CloudStream's library, NiceHttp and NewPipeExtractor are published on JitPack only.
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\..*") }
         }
     }
 }
 
-rootProject.name = "yorin-cloudstream"
-include(":compat", ":app", ":example-extension")
+rootProject.name = "yorin-server"
+include(":android-standins", ":android-compat", ":engine", ":extension-host", ":server")
+
+// The Android add-on (android-addon/, the APK `YorinCloudStream.apk`) needs the Android SDK, the server doesn't.
+// It is part of the build when an SDK is set (ANDROID_HOME or ANDROID_SDK_ROOT) or with -Pyorin.android=true, and
+// left out with -Pyorin.android=false, so `./gradlew :server:...` works on a machine without an SDK.
+val androidFlag = providers.gradleProperty("yorin.android").orNull
+val androidSdk = providers.environmentVariable("ANDROID_HOME").orElse(providers.environmentVariable("ANDROID_SDK_ROOT")).orNull
+if (androidFlag == "true" || (androidFlag != "false" && androidSdk != null)) {
+    include(":android-addon", ":android-addon:compat", ":android-addon:example-extension")
+}

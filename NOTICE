@@ -1,29 +1,79 @@
-Yorin CloudStream add-on
+Yorin Server
 Copyright (C) 2026 the Yorin authors. Licensed under the GNU General Public License v3.0 (see LICENSE).
 
-Not affiliated with CloudStream.
+Not affiliated with CloudStream, Mihon, Aniyomi or Suwayomi.
 
 This program includes and links code from CloudStream (https://github.com/recloudstream/cloudstream),
 GPL-3.0, taken at commit 2c2029a1a7deb53c0a79b1032cb8cc56461e02c1 (2026-12-14):
 
 1. The `library` module, used unmodified as the JitPack artifact
-   com.github.recloudstream.cloudstream:library-android:2c2029a1a7 (built by JitPack from that commit).
+   com.github.recloudstream.cloudstream:library-jvm:2c2029a1a7 (built by JitPack from that commit).
 
-2. Files copied into compat/src/main/kotlin/com/lagradost/cloudstream3/ from app/src/main/java/com/lagradost/cloudstream3/.
+2. Files copied into android-compat/src/main/kotlin/com/lagradost/cloudstream3/ from
+   app/src/main/java/com/lagradost/cloudstream3/ (by way of the Yorin CloudStream add-on, yorin-cloudstream).
    Each file's first lines name its upstream path and what was changed. The upstream files carry no copyright
    header of their own; their copyright is that of the CloudStream contributors.
-     network/CloudflareKiller.kt   unchanged
+     network/CloudflareKiller.kt   one change (the JVM library's webViewUserAgent property)
      network/DdosGuardKiller.kt    unchanged
-     network/RequestsHelper.kt     trimmed (no DNS settings)
+     network/RequestsHelper.kt     trimmed (no DNS settings, no Conscrypt)
      plugins/Plugin.kt             trimmed (no VideoClickAction)
      AcraApplication.kt            unchanged
-     CloudStreamApp.kt             trimmed (Application with the key/value helpers; no crash handler or UI)
-     CommonActivity.kt             trimmed (activity reference and showToast only)
+     CloudStreamApp.kt             trimmed (key/value helpers; no crash handler or UI)
+     CommonActivity.kt             trimmed (activity reference; showToast logs)
      utils/DataStore.kt            trimmed (no player constants)
 
-3. The plugin loading procedure in app/src/main/kotlin/app/yorin/cloudstream/engine/DexPluginLoader.kt follows
-   plugins/PluginManager.kt (loadPlugin, unloadPlugin) and the repository file formats follow
-   plugins/RepositoryManager.kt (Repository, SitePlugin, the file hash format); the code is written anew.
+3. engine/ is the engine of the Yorin CloudStream add-on (yorin-cloudstream, GPL-3.0, same authors) at commit
+   b1b08ffdd85323fbe57bccaae3fbf93090b306a1: repository parsing, installed state, the Stremio mapping, the
+   Bridge v1 admin API and router, with their tests. The plugin loading procedure in
+   server/src/main/kotlin/app/yorin/server/cloudstream/JvmPluginLoader.kt follows CloudStream's
+   plugins/PluginManager.kt (loadPlugin, unloadPlugin); the code is written anew.
 
-Other components and their licences: NanoHTTPD (BSD-3-Clause), NiceHttp, OkHttp, Jackson, jsoup, Conscrypt
-(Apache-2.0 / MIT as published), AndroidX and Material Components (Apache-2.0), Kotlin and kotlinx (Apache-2.0).
+4. server/src/test/resources/example/ is the add-on's example extension: a fictional site (site/) and its .cs3,
+   built by yorin-cloudstream's `:example-extension:buildCs3` at the commit above.
+
+5. extension-host/ contains code from Mihon (https://github.com/mihonapp/mihon, Apache-2.0), by way of Yorin's
+   Android app (yorinapp/yorin apps/android, at commit 17c18cccb), which is based on Mihon:
+     eu/kanade/tachiyomi/source/**             Mihon's source-api (FilterList without Compose's @Stable,
+                                               no Mihon-internal JsonObject.EMPTY)
+     eu/kanade/tachiyomi/network/**            from core/common: Requests, OkHttpExtensions, HttpException,
+                                               ProgressListener, ProgressResponseBody, the rate limit and user agent
+                                               interceptors unchanged; NetworkHelper and AndroidCookieJar rewritten
+                                               for the host with the same public members
+     eu/kanade/tachiyomi/util/                 JsoupExtensions; JsonExtensions (from Aniyomi, Apache-2.0)
+     eu/kanade/tachiyomi/AppInfo.kt            the host's version
+     tachiyomi/core/common/util/lang/          RxCoroutineBridge (from TachiyomiEH/SY by way of Mihon)
+   and ports of Yorin's own extension host rules (ExtensionIndex, ExtensionSupport, FilterJson and the repository
+   index models). Mihon is Copyright the Mihon Open Source Project; see its LICENSE (Apache-2.0).
+
+6. android-addon/ is the Yorin CloudStream add-on for Android (yorinapp/yorin-cloudstream, GPL-3.0, same authors),
+   copied at commit c90fa76a5ddd0b3e0fa5fed1e6de25cd4d2225c3; it uses engine/ instead of its own copy. It links
+   CloudStream's `library` module as com.github.recloudstream.cloudstream:library-android:2c2029a1a7, and
+   android-addon/compat/src/main/kotlin/com/lagradost/cloudstream3/ holds the same upstream files as item 2 in their
+   Android form (CloudflareKiller and DdosGuardKiller unchanged, RequestsHelper without DNS settings, Plugin without
+   VideoClickAction, CloudStreamApp, CommonActivity and DataStore trimmed). Its plugin loading
+   (android-addon/src/main/kotlin/app/yorin/cloudstream/engine/DexPluginLoader.kt) follows plugins/PluginManager.kt;
+   the code is written anew. Its example extension (android-addon/example-extension/) is the source of item 4.
+
+7. extension-host/src/test/resources/extension-host/ are Yorin's own synthetic fixtures (yorinapp/yorin
+   contracts/fixtures/extension-host at commit 17c18cccb). extension-host/src/example/ and src/exampleAnime/ are
+   Yorin's own example extensions (Mihon and Aniyomi); no real extension is included.
+
+8. extension-host/src/main/kotlin/eu/kanade/tachiyomi/animesource/** (and network/JavaScriptEngine.kt,
+   util/CoroutinesExtensions.kt, the OkHttpClient.get/post helpers in network/Requests.kt) are Aniyomi's source API
+   for extensions, written for the host from the public API of Aniyomi's extensions-lib
+   (https://github.com/aniyomiorg/extensions-lib, Apache-2.0; tags 14, v16 and v17): the same class, method and
+   field names and signatures, with bodies written anew (the library itself only has stubs). Aniyomi is Copyright
+   the Aniyomi Open Source Project; see its LICENSE (Apache-2.0).
+
+The approach of converting Android dex code with dex2jar and providing Android stand-ins follows
+Suwayomi-Server's AndroidCompat (https://github.com/Suwayomi/Suwayomi-Server, MPL-2.0); no Suwayomi code is
+included. The stand-ins in android-standins/ (android.*, androidx.preference, androidx.core) are written anew with the same class and method
+names as Android's (Apache-2.0) API.
+
+Suwayomi-Server itself (MPL-2.0) is not included: the server downloads the official, unmodified release jar on
+first use, checks its SHA-256, and runs it as a separate process.
+
+Other components and their licences: AndroidX and Material Components (Apache-2.0), Conscrypt (Apache-2.0),
+JmDNS (Apache-2.0), dex2jar (Apache-2.0), ASM (BSD-3-Clause), apksig (Apache-2.0),
+RxJava 1 (Apache-2.0), Injekt (MIT), NanoHTTPD (BSD-3-Clause),
+NiceHttp, OkHttp, Jackson, jsoup (Apache-2.0 / MIT as published), Kotlin and kotlinx (Apache-2.0).

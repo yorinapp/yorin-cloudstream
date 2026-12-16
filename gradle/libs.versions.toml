@@ -1,45 +1,82 @@
 [versions]
+# The Android add-on (android-addon/) only.
 agp = "9.5.1"
 kotlin = "2.4.21"
 coroutines = "1.11.0"
 
-# The CloudStream commit the engine is taken from (JitPack build of recloudstream/cloudstream).
+# The CloudStream commit the engine is built against (JitPack build of recloudstream/cloudstream), the same as the
+# Android add-on (yorin-cloudstream).
 cloudstream = "2c2029a1a7"
 
+dex2jar = "2.4.39"
+jackson = "2.13.1"
+jsoup = "1.22.1"
+junit = "4.13.2"
+androidx-annotation = "1.10.0"
+nanohttpd = "2.3.1"
+# Bonjour / mDNS advertisement of the server (_yorin._tcp).
+jmdns = "3.6.5"
+slf4j = "2.0.17"
+nicehttp = "0.4.18"
+
+# The Android add-on (android-addon/): the AndroidX and Material libraries extensions may link against.
 appcompat = "1.7.1"
 coreKtx = "1.18.0"
 conscrypt = "2.5.2"
 constraintlayout = "2.2.1"
 fragmentKtx = "1.8.9"
-jackson = "2.13.1"
-jsoup = "1.22.1"
-junit = "4.13.2"
 material = "1.14.0"
-nanohttpd = "2.3.1"
-nicehttp = "0.4.18"
 preferenceKtx = "1.2.1"
 recyclerview = "1.4.0"
 
+# The Mihon extension host (extension-host/): the libraries Mihon extensions link against, at the versions Mihon
+# (yorinapp/yorin apps/android) ships, and the APK signature verifier.
+apksig = "9.5.1"
+injekt = "1.16.1"
+kotlinx-serialization = "1.12.0"
+okhttp = "5.5.1"
+rxjava = "1.3.8"
+# Tests only: D8 builds the example extension's dex.
+r8 = "9.6.2"
+
 [libraries]
-cloudstream-library = { module = "com.github.recloudstream.cloudstream:library-android", version.ref = "cloudstream" }
-cloudstream-library-jvm = { module = "com.github.recloudstream.cloudstream:library-jvm", version.ref = "cloudstream" }
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
+cloudstream-library = { module = "com.github.recloudstream.cloudstream:library-jvm", version.ref = "cloudstream" }
+cloudstream-library-android = { module = "com.github.recloudstream.cloudstream:library-android", version.ref = "cloudstream" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
+material = { module = "com.google.android.material:material", version.ref = "material" }
+preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preferenceKtx" }
+recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
+dex2jar-translator = { module = "de.femtopedia.dex2jar:dex-translator", version.ref = "dex2jar" }
 jackson-module-kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
-kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
-material = { module = "com.google.android.material:material", version.ref = "material" }
+aircompressor = { module = "io.airlift:aircompressor", version = "0.27" }
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version = "1.87" }
+rhino = { module = "org.mozilla:rhino", version = "1.9.3" }
+org-json = { module = "org.json:json", version = "20261213" }
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
+jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 nicehttp = { module = "com.github.Blatzar:NiceHttp", version.ref = "nicehttp" }
-preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preferenceKtx" }
-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
+apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
+injekt-core = { module = "uy.kohesive.injekt:injekt-core", version.ref = "injekt" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+kotlinx-serialization-json-okio = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-okio", version.ref = "kotlinx-serialization" }
+kotlinx-serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "kotlinx-serialization" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-brotli = { module = "com.squareup.okhttp3:okhttp-brotli", version.ref = "okhttp" }
+okhttp-zstd = { module = "com.squareup.okhttp3:okhttp-zstd", version.ref = "okhttp" }
+r8 = { module = "com.android.tools:r8", version.ref = "r8" }
+rxjava = { module = "io.reactivex:rxjava", version.ref = "rxjava" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
