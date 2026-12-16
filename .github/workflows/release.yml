@@ -94,7 +94,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       - name: Test
         run: ./gradlew -Pyorin.android=true :engine:test :android-addon:testDebugUnitTest :android-addon:example-extension:testDebugUnitTest
@@ -114,7 +113,8 @@ jobs:
       - name: Check the signature
         run: |
           apk=android-addon/build/outputs/apk/release/android-addon-release.apk
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | head -3
+          tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" | head -3
           cp "$apk" Yorin-CloudStream.apk
       - uses: actions/upload-artifact@v4
         with:

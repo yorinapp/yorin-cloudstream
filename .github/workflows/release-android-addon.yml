@@ -20,7 +20,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
       - name: Test
         run: ./gradlew -Pyorin.android=true :engine:test :android-addon:testDebugUnitTest :android-addon:example-extension:testDebugUnitTest
       - name: Write the keystore
