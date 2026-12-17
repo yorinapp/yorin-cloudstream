@@ -31,6 +31,8 @@ import java.util.Properties
 class YorinServer(
     private val config: ServerConfig,
     private val suwayomiFactory: (File) -> SuwayomiEngine = { SuwayomiEngine(it, localJar = config.suwayomiJar) },
+    /** Changes CloudStream's HTTP client once it is built (the iPhone sends its requests through URLSession). */
+    private val clientHook: ((okhttp3.OkHttpClient) -> okhttp3.OkHttpClient)? = null,
 ) {
     val identity = ServerIdentity.loadOrCreate(File(config.dataDir, "server.json"), config.resetToken)
     private val mapper = jacksonObjectMapper()
@@ -98,6 +100,7 @@ class YorinServer(
             val context = JvmContext(dir)
             CloudStreamApp().attach(context)
             app.initClient(context)
+            clientHook?.let { app.baseClient = it(app.baseClient) }
             val e = Engine(
                 store = StateStore(File(dir, "state.json")),
                 fetcher = OkHttpFetcher(),

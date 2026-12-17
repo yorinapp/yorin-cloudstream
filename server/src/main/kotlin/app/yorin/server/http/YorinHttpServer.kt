@@ -38,10 +38,13 @@ class YorinHttpServer(
     private val aniyomi: AniyomiAddons? = null,
     /** `GET /<token>/pair.json`: the pairing payload ([app.yorin.server.net.Pairing]). */
     private val pair: (() -> Map<String, Any?>)? = null,
-    private val proxy: ReverseProxy = ReverseProxy(),
+    /** Made on first use: Suwayomi's only, and it needs java.net.http, which the iPhone runtime leaves out. */
+    private val proxyFactory: () -> ReverseProxy = { ReverseProxy() },
     private val webSockets: WebSocketRelay = WebSocketRelay(),
     private val json: (Any?) -> String,
 ) : NanoHTTPD(host, port) {
+    private val proxy by lazy { proxyFactory() }
+
 
     /** `http://<host>[:port]` of the request being answered on this thread (or coroutine), else null. */
     private val requestOrigin = ThreadLocal<String?>()

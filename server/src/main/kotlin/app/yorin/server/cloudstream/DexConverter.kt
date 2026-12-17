@@ -1,10 +1,6 @@
 package app.yorin.server.cloudstream
 
-import com.googlecode.d2j.Method
-import com.googlecode.d2j.dex.Dex2jar
-import com.googlecode.d2j.dex.DexExceptionHandler
-import com.googlecode.d2j.node.DexMethodNode
-import org.objectweb.asm.MethodVisitor
+import app.yorin.extensionhost.Dex2JarConverter
 import java.io.File
 import java.security.MessageDigest
 
@@ -25,30 +21,13 @@ class DexConverter(private val jarsDir: File) {
         jarsDir.mkdirs()
         val tmp = File(jarsDir, jar.name + ".tmp")
         tmp.delete()
-        val errors = ArrayList<String>()
-        val handler = object : DexExceptionHandler {
-            override fun handleFileException(e: Exception) {
-                errors += "file: ${e.message}"
-            }
-
-            override fun handleMethodTranslateException(method: Method, node: DexMethodNode, mv: MethodVisitor, e: Exception) {
-                errors += "${method.owner}.${method.name}: ${e.message}"
-            }
-        }
-        Dex2jar.from(bytes)
-            .withExceptionHandler(handler)
-            .reUseReg(false)
-            .topoLogicalSort()
-            .skipDebug(false)
-            .optimizeSynchronized(true)
-            .printIR(false)
-            .noCode(false)
-            .skipExceptions(false)
-            .dontSanitizeNames(true)
-            .to(tmp.toPath())
-        if (errors.isNotEmpty()) {
+        // The extension host's converter: no zip file system (the iPhone runtime has no jdk.zipfs), and the fixes
+        // that make R8-shrunk code verify and load.
+        try {
+            Dex2JarConverter().convert(cs3, tmp)
+        } catch (e: Exception) {
             tmp.delete()
-            throw ConversionException("dex2jar could not convert ${cs3.name}: ${errors.take(3).joinToString("; ")}")
+            throw ConversionException("dex2jar could not convert ${cs3.name}: ${e.message}")
         }
         if (!tmp.renameTo(jar)) throw ConversionException("cannot write ${jar.name}")
         return jar

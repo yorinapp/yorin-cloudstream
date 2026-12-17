@@ -343,6 +343,14 @@ fun writeManifest(dir: File) {
     File(dir, "SHA256SUMS").writeText(assets.joinToString("") { "${it["sha256"]}  ${it["url"]}\n" })
 }
 
+// The iPhone runtime's jars (yorinapp/yorin tools/ios-runtime): the extension host plus Yorin Server's CloudStream
+// engine (app.yorin.server.ios.IosServer).
+tasks.register<Sync>("iosClasspath") {
+    from(tasks.jar)
+    from(configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir("ios/lib"))
+}
+
 tasks.register("dist") {
     group = "distribution"
     description = "Builds the release archive for this machine ($target) with its checksums and manifest.json."

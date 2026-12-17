@@ -59,6 +59,19 @@ interface SManga : Serializable {
         it.memo = memo
     }
 
+    /**
+     * Types tachiyomix 1.6 extensions name. They only use them after checking the app supports them, but HotSpot
+     * resolves them when it loads the extension's class (ART does it lazily), so they must exist.
+     */
+    enum class ContentRating { SAFE, SUGGESTIVE, EROTICA, PORNOGRAPHIC }
+
+    enum class ReadingMode { DEFAULT, LEFT_TO_RIGHT, RIGHT_TO_LEFT, VERTICAL, WEBTOON, CONTINUOUS_VERTICAL }
+
+    enum class Tracker {
+        AniList, AnimePlanet, Bangumi, Comick, Hikka, Kitsu, MangaBaka, MangaUpdates, MyAnimeList, NovelUpdates,
+        Shikimori,
+    }
+
     companion object {
         const val UNKNOWN = 0
         const val ONGOING = 1

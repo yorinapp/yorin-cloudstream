@@ -23,8 +23,23 @@ public final class IosHost {
     }
 
     public static String call(String method, String json) {
+        // Yorin Server's CloudStream engine (server module, app.yorin.server.ios.IosServer), when the runtime has it.
+        if ("server.start".equals(method)) return startServer(json);
         ExtensionHost h = host;
         if (h == null) return "{\"error\":{\"code\":\"notStarted\",\"message\":\"the extension host is not running\"}}";
         return h.call(method, json);
+    }
+
+    private static String startServer(String json) {
+        try {
+            Class<?> server = Class.forName("app.yorin.server.ios.IosServer");
+            return (String) server.getMethod("start", String.class).invoke(null, json);
+        } catch (ClassNotFoundException e) {
+            return "{\"error\":{\"code\":\"unsupported\",\"message\":\"this runtime has no CloudStream engine\"}}";
+        } catch (ReflectiveOperationException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            String message = String.valueOf(cause.getMessage()).replace("\\", "\\\\").replace("\"", "\\\"");
+            return "{\"error\":{\"code\":\"failed\",\"message\":\"" + message + "\"}}";
+        }
     }
 }

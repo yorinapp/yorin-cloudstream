@@ -39,6 +39,9 @@ interface SChapter : Serializable {
         memo = other.memo
     }
 
+    /** A chapter thumbnail, named by tachiyomix 1.6 extensions (see [SManga.ContentRating]). */
+    data class Thumbnail(val url: String, val aspectRatio: Double)
+
     companion object {
         fun create(): SChapter {
             return SChapterImpl()
