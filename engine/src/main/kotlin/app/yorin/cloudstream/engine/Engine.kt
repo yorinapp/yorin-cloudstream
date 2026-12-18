@@ -219,7 +219,7 @@ class Engine(
 
         lock.withLock {
             state.installed.firstOrNull { it.internalName == internalName }?.let { remove(it) }
-            val installed = InstalledExtension(internalName, repo.url, file.absolutePath, plugin)
+            val installed = InstalledExtension(internalName, repo.url, file.name, plugin)
             state = state.copy(installed = state.installed + installed)
             store.save(state)
             loadInstalled(installed)
@@ -239,15 +239,26 @@ class Engine(
     /** Unloads, deletes the file and forgets [installed]. The caller holds the lock. */
     private fun remove(installed: InstalledExtension) {
         live.remove(installed.internalName)?.loaded?.let { runCatching { loader.unload(it) } }
-        File(installed.file).delete()
+        fileOf(installed).delete()
         state = state.copy(installed = state.installed.filter { it.internalName != installed.internalName })
         store.save(state)
+    }
+
+    /**
+     * The extension's file. It is kept in [extensionsDir] and stored by name; older installs stored a full path, which
+     * goes stale when the folder moves (an iOS app update gives the app a new data folder), so the name is looked up
+     * in [extensionsDir] when that path no longer exists.
+     */
+    private fun fileOf(installed: InstalledExtension): File {
+        val stored = File(installed.file)
+        if (stored.isAbsolute && stored.exists()) return stored
+        return File(extensionsDir, stored.name)
     }
 
     private fun loadInstalled(installed: InstalledExtension) {
         val name = installed.internalName
         live.remove(name)?.loaded?.let { runCatching { loader.unload(it) } }
-        val file = File(installed.file)
+        val file = fileOf(installed)
         if (!file.exists()) {
             live[name] = Live(null, null, "The extension file is missing; install it again.")
             return

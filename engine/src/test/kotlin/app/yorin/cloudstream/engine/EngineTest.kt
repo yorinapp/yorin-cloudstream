@@ -153,6 +153,29 @@ class EngineTest {
         assertEquals(1, File(dir, "extensions").listFiles()!!.size)
     }
 
+    /** An iOS app update moves the app's data folder: installs, also ones saved with a full path, still load. */
+    @Test
+    fun installedExtensionsLoadAfterTheDataFolderMoves() = runBlocking {
+        val first = engine()
+        first.addRepo(repoUrl)
+        first.install(repoUrl, "FakeProvider")
+        val state = File(dir, "state.json")
+        val saved = state.readText()
+        val name = File(dir, "extensions").listFiles()!!.single().name
+        assertTrue(saved.contains("\"$name\""))
+        // What older engines saved: the full path in the old folder.
+        state.writeText(saved.replace("\"$name\"", "\"${File(File(dir, "extensions"), name).absolutePath}\""))
+
+        val moved = Files.createTempDirectory("engine-moved").toFile()
+        dir.copyRecursively(moved, overwrite = true)
+        dir.deleteRecursively()
+        dir = moved
+
+        val second = engine()
+        assertEquals(listOf("FakeProvider"), second.addons().map { it.internalName })
+        assertNull(second.repos(false).single().extensions.single().error)
+    }
+
     @Test
     fun installedExtensionsAreLoadedAgainAfterARestart() = runBlocking {
         val first = engine()
