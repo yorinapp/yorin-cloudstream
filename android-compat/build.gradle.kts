@@ -26,6 +26,7 @@ dependencies {
     api(libs.jackson.module.kotlin)
     api(libs.kotlinx.coroutines.core)
     api(libs.jsoup)
+    api(libs.gson)
     api(libs.androidx.annotation)
 
 }

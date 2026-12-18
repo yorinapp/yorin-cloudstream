@@ -49,6 +49,14 @@ class Dex2JarConverter(private val hostClasses: ClassLoader = Dex2JarConverter::
     class ConversionException(message: String) : Exception(message)
 
     private companion object {
+        /**
+         * ASM's per-class limits for computing frames and maxima (default 10 MB, 100 million operations) are a guard
+         * against hostile class files; a few large CloudStream extensions (one class with every provider) pass them.
+         * The code is the user's chosen extension, converted once and cached, so the limits are raised.
+         */
+        const val LIMIT_BYTES = 256 * 1024 * 1024
+        const val LIMIT_OPERATIONS = 4_000_000_000L
+
         val SKIPPED_APK_FILE = Regex("""classes\d*\.dex|.*\.class|META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC)|SIG-.*)""", RegexOption.IGNORE_CASE)
     }
 
@@ -100,7 +108,7 @@ class Dex2JarConverter(private val hostClasses: ClassLoader = Dex2JarConverter::
         }
         val foreign = ForeignConstructors(file)
         val factory = ClassVisitorFactory { name ->
-            val writer = ClassWriter(ClassWriter.COMPUTE_MAXS)
+            val writer = ClassWriter(ClassWriter.COMPUTE_MAXS).apply { setComputeLimits(LIMIT_BYTES, LIMIT_OPERATIONS) }
             val names = LambadaNameSafeClassAdapter(writer, true)
             object : org.objectweb.asm.ClassVisitor(Opcodes.ASM9, names) {
                 override fun visitEnd() {
@@ -265,6 +273,7 @@ class Dex2JarConverter(private val hostClasses: ClassLoader = Dex2JarConverter::
         val writer = object : ClassWriter(COMPUTE_FRAMES) {
             override fun getCommonSuperClass(type1: String, type2: String) = hierarchy.commonSuperClass(type1, type2)
         }
+        writer.setComputeLimits(LIMIT_BYTES, LIMIT_OPERATIONS)
         // Dex does not say whether a method's owner is an interface; class files must (InterfaceMethodref).
         val fixer = object : org.objectweb.asm.ClassVisitor(Opcodes.ASM9, writer) {
             override fun visitMethod(access: Int, name: String?, descriptor: String?, signature: String?, exceptions: Array<out String>?): MethodVisitor {

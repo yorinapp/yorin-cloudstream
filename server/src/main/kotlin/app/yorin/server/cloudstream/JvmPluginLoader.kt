@@ -35,9 +35,8 @@ class JvmPluginLoader(
         }
         val manifest = parseJson<BasePlugin.Manifest>(manifestText)
         val className = manifest.pluginClassName ?: throw IllegalStateException("manifest.json has no pluginClassName")
-        if (manifest.requiresResources) {
-            throw UnsupportedOperationException("This extension needs Android resources, which Yorin Server does not have")
-        }
+        // `requiresResources` is mostly for an extension's settings screen (Android layouts), which the server never
+        // shows: load it anyway, and say why only if loading fails.
 
         val jar = converter.jarFor(file)
         val loader = URLClassLoader("cs3:${file.name}", arrayOf(jar.toURI().toURL()), javaClass.classLoader)
@@ -55,6 +54,12 @@ class JvmPluginLoader(
         } catch (t: Throwable) {
             unregister(instance)
             loader.close()
+            if (manifest.requiresResources) {
+                throw UnsupportedOperationException(
+                    "This extension needs Android resources, which Yorin Server does not have (${t.javaClass.simpleName})",
+                    t,
+                )
+            }
             throw t
         }
         loaders[file.absolutePath]?.close()

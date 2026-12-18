@@ -4,6 +4,7 @@ import app.yorin.cloudstream.admin.ApiException
 import app.yorin.cloudstream.repo.StateStore
 import app.yorin.cloudstream.stremio.FakeApi
 import com.lagradost.cloudstream3.plugins.BasePlugin
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -166,6 +167,32 @@ class EngineTest {
     }
 
     @Test
+    fun loadingInTheBackgroundAnswersAtOnceAndKeepsTheAddonListed() = runBlocking {
+        val first = engine()
+        first.addRepo(repoUrl)
+        first.install(repoUrl, "FakeProvider")
+
+        val second = Engine(StateStore(File(dir, "state.json")), fetcher, loader, File(dir, "extensions"), { now })
+        second.start(inBackground = true)
+        // Listed while it loads, so the app doesn't drop its add-on; a request for it waits for the load.
+        assertEquals(listOf("FakeProvider"), second.addons().map { it.internalName })
+        assertNotNull(second.addon("FakeProvider"))
+        assertEquals(2, loader.loaded.size)
+    }
+
+    @Test
+    fun aSecondInstallOfTheSameExtensionWaitsForTheFirst() = runBlocking {
+        val e = engine()
+        e.addRepo(repoUrl)
+        val both = listOf(
+            async(kotlinx.coroutines.Dispatchers.Default) { e.install(repoUrl, "FakeProvider") },
+            async(kotlinx.coroutines.Dispatchers.Default) { e.install(repoUrl, "FakeProvider") },
+        ).map { it.await() }
+        assertEquals(1, both.map { it.internalName }.distinct().size)
+        assertEquals(listOf("FakeProvider"), e.addons().map { it.internalName })
+    }
+
+    @Test
     fun hashMismatchRefusesTheInstall() = runBlocking {
         fetcher.texts["https://repo.test/plugins.json"] = pluginList(1, hash = "sha256-" + "0".repeat(64))
         val e = engine()
@@ -206,7 +233,7 @@ class EngineTest {
         fetcher.files["https://repo.test/Fake.cs3"] = "EMPTY".toByteArray()
         val e = engine()
         e.addRepo(repoUrl)
-        assertTrue(e.install(repoUrl, "FakeProvider").error!!.contains("no providers"))
+        assertTrue(e.install(repoUrl, "FakeProvider").error!!.contains("no sources to browse"))
     }
 
     @Test

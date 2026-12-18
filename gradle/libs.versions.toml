@@ -10,6 +10,8 @@ cloudstream = "2c2029a1a7"
 
 dex2jar = "2.4.39"
 jackson = "2.13.1"
+# Gson: the CloudStream app ships it and some extensions call it without bundling it.
+gson = "2.11.0"
 jsoup = "1.22.1"
 junit = "4.13.2"
 androidx-annotation = "1.10.0"
@@ -52,6 +54,7 @@ material = { module = "com.google.android.material:material", version.ref = "mat
 preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preferenceKtx" }
 recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 dex2jar-translator = { module = "de.femtopedia.dex2jar:dex-translator", version.ref = "dex2jar" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 jackson-module-kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 junit = { module = "junit:junit", version.ref = "junit" }

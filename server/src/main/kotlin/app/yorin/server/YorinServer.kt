@@ -1,5 +1,6 @@
 package app.yorin.server
 
+import app.yorin.server.cloudstream.NewPipeDownloader
 import android.util.Log
 import app.yorin.cloudstream.admin.AdminApi
 import app.yorin.cloudstream.engine.Engine
@@ -33,6 +34,8 @@ class YorinServer(
     private val suwayomiFactory: (File) -> SuwayomiEngine = { SuwayomiEngine(it, localJar = config.suwayomiJar) },
     /** Changes CloudStream's HTTP client once it is built (the iPhone sends its requests through URLSession). */
     private val clientHook: ((okhttp3.OkHttpClient) -> okhttp3.OkHttpClient)? = null,
+    /** Answer at once and load installed CloudStream extensions after (the iPhone: a large one takes minutes). */
+    private val loadInBackground: Boolean = false,
 ) {
     val identity = ServerIdentity.loadOrCreate(File(config.dataDir, "server.json"), config.resetToken)
     private val mapper = jacksonObjectMapper()
@@ -101,13 +104,14 @@ class YorinServer(
             CloudStreamApp().attach(context)
             app.initClient(context)
             clientHook?.let { app.baseClient = it(app.baseClient) }
+            NewPipeDownloader.install()
             val e = Engine(
                 store = StateStore(File(dir, "state.json")),
                 fetcher = OkHttpFetcher(),
                 loader = JvmPluginLoader(context, DexConverter(File(dir, "jars"))),
                 extensionsDir = File(dir, "extensions"),
             )
-            runBlocking { e.start() }
+            runBlocking { e.start(inBackground = loadInBackground) }
             engine = e
         } catch (t: Throwable) {
             cloudStreamError = t.message ?: t.javaClass.simpleName

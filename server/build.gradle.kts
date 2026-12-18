@@ -56,6 +56,8 @@ dependencies {
     implementation(libs.dex2jar.translator)
     implementation(libs.nanohttpd)
     implementation(libs.jmdns)
+    // YouTube extensions use NewPipe's extractor, which the CloudStream app sets up at start (NewPipeDownloader).
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.3")
     // JmDNS logs through SLF4J; without a provider SLF4J prints a warning on every start.
     runtimeOnly(libs.slf4j.nop)
 

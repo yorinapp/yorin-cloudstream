@@ -39,7 +39,7 @@ object IosServer {
             )
             // First, as in the Mihon host's client: it runs the interceptors after it, then URLSession.
             val native = HostHttpInterceptor(NativeHostHttp())
-            val started = YorinServer(config, clientHook = { it.newBuilder().apply { interceptors().add(0, native) }.build() }).start()
+            val started = YorinServer(config, clientHook = { it.newBuilder().apply { interceptors().add(0, native) }.build() }, loadInBackground = true).start()
             server = started
             answer(started)
         } catch (t: Throwable) {

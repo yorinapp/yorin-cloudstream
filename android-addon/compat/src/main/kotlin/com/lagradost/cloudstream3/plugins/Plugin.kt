@@ -25,4 +25,15 @@ abstract class Plugin : BasePlugin() {
      * This will add a button in the settings allowing you to add custom settings
      */
     var openSettings: ((context: Context) -> Unit)? = null
+
+    companion object {
+        /**
+         * The Compose compiler's stability flag, which CloudStream's app has on this class. Plugins built with the
+         * Compose compiler read it in their static initialiser (`Plugin.$stable`), and fail with NoSuchFieldError
+         * without it.
+         */
+        @JvmField
+        @Suppress("ObjectPropertyName", "ktlint:standard:property-naming")
+        val `$stable`: Int = 0
+    }
 }

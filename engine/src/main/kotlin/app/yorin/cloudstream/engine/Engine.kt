@@ -13,11 +13,13 @@ import app.yorin.cloudstream.repo.StateStore
 import app.yorin.cloudstream.repo.StoredRepo
 import app.yorin.cloudstream.stremio.StremioAddon
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 
 /**
  * Repositories, installed extensions and the add-ons built from them. Everything that changes state runs under
@@ -38,13 +40,45 @@ class Engine(
     private val live = ConcurrentHashMap<String, Live>()
     private val ready = CompletableDeferred<Unit>()
 
-    /** Loads every installed extension. Called once at process start; requests wait for it. */
-    suspend fun start() {
+    /** Installed extensions still loading after a [start] with `inBackground`; a request for one waits for it. */
+    private val loading = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+
+    /**
+     * Loads every installed extension. Called once at process start; requests wait for it. With [inBackground] (the
+     * iPhone, where a large extension takes minutes to load) the engine answers at once and loads them one by one
+     * after: the add-on list still names each, and a request for one waits until that one has loaded.
+     */
+    suspend fun start(inBackground: Boolean = false) {
         lock.withLock {
             state = store.load()
-            for (installed in state.installed) loadInstalled(installed)
+            if (inBackground) {
+                for (installed in state.installed) loading[installed.internalName] = CompletableDeferred()
+            } else {
+                for (installed in state.installed) loadInstalled(installed)
+            }
         }
         ready.complete(Unit)
+        if (!inBackground) return
+        thread(name = "cloudstream-load", isDaemon = true) {
+            runBlocking {
+                for (installed in state.installed.toList()) {
+                    val name = installed.internalName
+                    try {
+                        lock.withLock {
+                            val current = state.installed.firstOrNull { it.internalName == name }
+                            if (current != null && live[name] == null) loadInstalled(current)
+                        }
+                    } finally {
+                        loading.remove(name)?.complete(Unit)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun awaitLoaded(internalName: String) {
+        awaitReady()
+        loading[internalName]?.await()
     }
 
     private suspend fun awaitReady() = ready.await()
@@ -144,7 +178,24 @@ class Engine(
         return installOrUpdate(repoUrl, internalName)
     }
 
+    /** Installs in progress: a second request for the same extension (a double tap) waits for the first. */
+    private val installing = ConcurrentHashMap<String, CompletableDeferred<ExtensionView>>()
+
     private suspend fun installOrUpdate(repoUrl: String, internalName: String): ExtensionView {
+        val mine = CompletableDeferred<ExtensionView>()
+        val running = installing.putIfAbsent(internalName, mine)
+        if (running != null) return running.await()
+        try {
+            return doInstall(repoUrl, internalName).also { mine.complete(it) }
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            installing.remove(internalName, mine)
+        }
+    }
+
+    private suspend fun doInstall(repoUrl: String, internalName: String): ExtensionView {
         awaitReady()
         val normalized = RepositoryParser.normalizeUrl(repoUrl) ?: repoUrl
         val repo = state.repos.firstOrNull { it.url == normalized } ?: throw ApiException(404, "unknown repository")
@@ -204,7 +255,7 @@ class Engine(
         try {
             val loaded = loader.load(file)
             if (loaded.apis.isEmpty()) {
-                live[name] = Live(loaded, null, "The extension registers no providers.")
+                live[name] = Live(loaded, null, "This extension has no sources to browse: it only adds features to the CloudStream app (such as more repositories or settings).")
                 return
             }
             val addon = StremioAddon(
@@ -225,18 +276,19 @@ class Engine(
     override suspend fun addons(): List<AddonInfo> {
         awaitReady()
         return state.installed.mapNotNull { installed ->
-            live[installed.internalName]?.addon?.let { AddonInfo(installed.internalName, installed.plugin.name) }
+            val name = installed.internalName
+            if (live[name]?.addon != null || loading.containsKey(name)) AddonInfo(name, installed.plugin.name) else null
         }
     }
 
     override suspend fun addon(internalName: String): StremioAddon? {
-        awaitReady()
+        awaitLoaded(internalName)
         return live[internalName]?.addon
     }
 
     /** The loaded plugin of [internalName], for its settings screen. */
     suspend fun loadedPlugin(internalName: String): LoadedPlugin? {
-        awaitReady()
+        awaitLoaded(internalName)
         return live[internalName]?.loaded
     }
 

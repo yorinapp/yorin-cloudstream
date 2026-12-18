@@ -6,6 +6,7 @@ import java.io.File;
 
 public abstract class Context {
     public static final int MODE_PRIVATE = 0;
+    public static final String ACTIVITY_SERVICE = "activity";
 
     public abstract SharedPreferences getSharedPreferences(String name, int mode);
 
@@ -47,6 +48,18 @@ public abstract class Context {
     }
 
     public Object getSystemService(String name) {
-        return null;
+        return ACTIVITY_SERVICE.equals(name) ? new android.app.ActivityManager() : null;
+    }
+
+    public android.content.pm.PackageManager getPackageManager() {
+        return new android.content.pm.PackageManager(getPackageName());
+    }
+
+    public android.content.pm.ApplicationInfo getApplicationInfo() {
+        android.content.pm.ApplicationInfo info = new android.content.pm.ApplicationInfo();
+        info.packageName = getPackageName();
+        File data = getDataDir();
+        info.dataDir = data == null ? null : data.getPath();
+        return info;
     }
 }
