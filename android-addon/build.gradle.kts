@@ -17,8 +17,8 @@ android {
         applicationId = "app.yorin.cloudstream" + if (nightly) ".nightly" else ""
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0" + if (nightly) "-nightly" else ""
+        versionCode = 2
+        versionName = "1.0.1" + if (nightly) "-nightly" else ""
         buildConfigField("boolean", "NIGHTLY", nightly.toString())
     }
 
